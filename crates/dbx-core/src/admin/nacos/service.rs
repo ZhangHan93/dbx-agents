@@ -716,6 +716,7 @@ mod tests {
             is_production: false,
             production_databases: Vec::new(),
             production_badge_scope: None,
+            watermark: None,
             database_info: None,
         };
         cfg.read_only = true;
@@ -810,6 +811,7 @@ mod tests {
             is_production: false,
             production_databases: Vec::new(),
             production_badge_scope: None,
+            watermark: None,
             database_info: None,
         };
         state.configs.write().await.insert(cfg.id.clone(), cfg);
