@@ -17,15 +17,28 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+
+      # ⚠️ 顺序不可互换：setup-node 的 `cache: pnpm` 要先由 action-setup 装好 pnpm，
+      #    才能解析 `pnpm store path` 定位缓存目录。
+      #
+      # 版本对齐上游 ci.yml（2026-12-03）：action-setup@v6 + setup-node@v7 +
+      # node 22.23.4（钉版本，浮动 22 会随镜像漂移）+ cache: pnpm。
+      # 原来是 2026-09-14 建 workflow 时的默认值（@v4 / 浮动 22 / 无缓存，从未升过），
+      # 后果是每轮冷装 ~3 min，且 2026-12-02 偶发 TS6231：pnpm store 里内容寻址的
+      # 无扩展名文件被 tsc 当成隐式类型库入口（dump 的全量 devDependencies 布局不稳定）。
+      # pnpm 版本本身没落后（action-setup 会读 packageManager: pnpm@10.34.7），
+      # 这里显式 pin 与 package.json 保持一致（上游 renovate 也是这么锁的）。
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10.34.7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+          node-version: 22.23.4
+          cache: pnpm
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -138,15 +151,20 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+
+      # 同 x64 job：pnpm 必须先于 setup-node（cache: pnpm 依赖 store 路径），
+      # 版本对齐上游 ci.yml，见上方注释。
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10.34.7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+          node-version: 22.23.4
+          cache: pnpm
 
       # 抄上游 ci.yml/windows-win7-bundle：必须用固定日期 nightly（浮动 nightly 可能已移除
       # win7 target），只装 rust-src，由 -Z build-std 从源码现编 win7 的 std
