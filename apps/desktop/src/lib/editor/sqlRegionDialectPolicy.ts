@@ -66,6 +66,10 @@ export const SQL_REGION_DOLLAR_QUOTES = {
   teradata: "none",
   vertica: "bare",
   firebird: "none",
+  // fork 落点：自研 ODBC / Firebird Embedded（方言语义随 Rust ddl_profile：Odbc|Odbc32 = conservative_ansi，FirebirdEmbedded 与官方 firebird 同引擎）
+  "firebird-embedded": "none",
+  odbc: "none",
+  odbc32: "none",
   exasol: "none",
   opengauss: "tagged",
   questdb: "tagged",
@@ -176,6 +180,10 @@ export const SQL_REGION_STRING_POLICIES = {
   teradata: "adapter",
   vertica: "escape",
   firebird: "firebird",
+  // fork 落点：同上（FirebirdEmbedded 走 plsqlQuotingMechanism；ODBC 驱动相关 ⇒ 保守沿用现有编辑器文法）
+  "firebird-embedded": "firebird",
+  odbc: "adapter",
+  odbc32: "adapter",
   exasol: "adapter",
   opengauss: "escape",
   questdb: "adapter",
@@ -288,6 +296,10 @@ export const SQL_REGION_COMMENT_POLICIES = {
   teradata: "flat",
   vertica: "nested",
   firebird: "flat",
+  // fork 落点：同上（conservative_ansi = 平坦块注释 + `--` 行注释，无嵌套、无 hash）
+  "firebird-embedded": "flat",
+  odbc: "flat",
+  odbc32: "flat",
   exasol: "legacy",
   opengauss: "nested",
   questdb: "nested",
@@ -399,6 +411,10 @@ export const SQL_REGION_IDENTIFIER_POLICIES = {
   teradata: "double",
   vertica: "double",
   firebird: "double",
+  // fork 落点：同上（ANSI 双引号标识符，无转义）
+  "firebird-embedded": "double",
+  odbc: "double",
+  odbc32: "double",
   exasol: "double",
   opengauss: "double",
   questdb: "double",
