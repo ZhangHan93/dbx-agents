@@ -2043,6 +2043,8 @@ export interface BatchSqlExecution {
   total: number;
   startedAt: number;
   executionTarget?: MultiDbExecutionTarget;
+  /** Script runs carry the client deadline opt-out so a batch retry keeps it. */
+  timeoutSecsOverride?: number;
   finishedAt?: number;
   recoveryDismissed?: boolean;
   items: BatchStatementExecutionItem[];
@@ -2172,6 +2174,20 @@ export interface SqlTextSpan {
   start_column: number;
   end_line: number;
   end_column: number;
+}
+
+export interface SqlSyntaxDiagnostic {
+  message: string;
+  severity: "error" | "warning";
+  span: SqlTextSpan;
+  expected?: string[];
+  found?: string;
+}
+
+export interface SqlEditorAnalysis {
+  references?: SqlReferenceAnalysis;
+  parserError?: string;
+  syntax: SqlSyntaxDiagnostic[];
 }
 
 export interface SqlTableReference {
@@ -3341,6 +3357,7 @@ export interface TransferTaskConfig {
   targetTableNameCase: TransferTableNameCase;
   targetColumnNameCase?: TransferColumnNameCase;
   quoteTargetColumnNames: boolean;
+  /** 0 selects a batch size automatically. */
   batchSize: number;
   /** Per-operation timeout for this task. Undefined inherits each connection; 0 disables the limit. */
   operationTimeoutSecs?: number;
