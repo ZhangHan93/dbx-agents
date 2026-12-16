@@ -127,6 +127,7 @@ async function invokeBackend<T>(command: string, args?: Record<string, unknown>)
 }
 import type {
   ConnectionConfig,
+  ConnectionConnectResult,
   ConnectionTestResult,
   DatabaseConnectionInfo,
   DatabaseInfo,
@@ -1590,6 +1591,7 @@ export async function listSqlFilesInFolder(folderPath: string, fileFilter?: stri
 
 export type SqlFileContentMatch = import("@/lib/savedSql/savedSqlSearch").SavedSqlSearchMatchResult & {
   path: string;
+  contentHash?: string;
 };
 
 export interface SqlFileContentSearchResult {
@@ -1598,8 +1600,8 @@ export interface SqlFileContentSearchResult {
   truncated: boolean;
 }
 
-export async function searchSqlFileContents(roots: string[], query: string, fileFilter?: string): Promise<SqlFileContentSearchResult> {
-  return invoke("search_sql_file_contents", { roots, query, fileFilter });
+export async function searchSqlFileContents(roots: string[], query: string, fileFilter?: string, includeContentHash?: boolean): Promise<SqlFileContentSearchResult> {
+  return invoke("search_sql_file_contents", { roots, query, fileFilter, includeContentHash });
 }
 
 export async function createSqlFileInFolder(rootPath: string, directoryPath: string, fileName: string): Promise<string> {
@@ -1927,6 +1929,15 @@ export async function salesforceCurrentUser(connectionId: string): Promise<Sales
 
 export async function connectDb(config: ConnectionConfig, clientAttempt?: number): Promise<string> {
   return invokeBackend("connect_db", { config, clientAttempt });
+}
+
+export async function connectDbWithInfo(config: ConnectionConfig, clientAttempt?: number): Promise<ConnectionConnectResult> {
+  try {
+    return await invokeBackend("connect_db_with_info", { config, clientAttempt });
+  } catch (error) {
+    if (!isTauriCommandUnavailable(error, "connect_db_with_info")) throw error;
+    return { id: await connectDb(config, clientAttempt) };
+  }
 }
 
 export async function connectionDatabaseInfo(connectionId: string, database?: string): Promise<DatabaseConnectionInfo | undefined> {
@@ -3922,7 +3933,15 @@ export interface DownloadedUpdate {
   is_promoted?: boolean;
 }
 
+export interface UpdateDownloadRoute {
+  source: string;
+  fallback_from: string | null;
+  rate_limited: boolean;
+  retry: { attempt: number; limit: number; seconds: number } | null;
+}
+
 export interface UpdateDownloadProgress {
+  route?: UpdateDownloadRoute;
   attempt_id: string;
   version: string;
   downloaded: number;
@@ -6129,7 +6148,7 @@ export type TaskItemKind = "table" | "view" | "materialized_view" | "procedure" 
 export type TaskItemStatus = "pending" | "running" | "succeeded" | "skipped" | "failed" | "cancelled" | "not_started" | "incomplete";
 export type TaskRowCountState = "not_applicable" | "known" | "unknown" | "incomplete";
 export type TransferRunContent = "structure_and_data" | "structure_only" | "data_only";
-export type TransferRunMode = "append" | "overwrite" | "upsert";
+export type TransferRunMode = "append" | "overwrite" | "upsert" | "skip_duplicates";
 export type TransferRunObjectSelectionMode = "unspecified" | "explicit";
 
 export interface TaskEndpointSnapshot {
@@ -6404,7 +6423,7 @@ export async function listenSqlFileProgress(handler: (progress: SqlFileProgress)
 }
 
 // --- Data Transfer ---
-export type TransferMode = "append" | "overwrite" | "upsert";
+export type TransferMode = "append" | "overwrite" | "upsert" | "skipDuplicates";
 export type TransferTableNameCase = "preserve" | "lower" | "upper";
 export type TransferColumnNameCase = "preserve" | "lower" | "upper";
 export type TransferOwnershipPolicy = "preserve" | "skip" | "reassignMissing";
@@ -6436,6 +6455,7 @@ export interface TransferRequest {
   quoteTargetColumnNames: boolean;
   /** When true, omit NOT NULL constraints on non-primary-key columns when creating target tables. */
   stripNotNull?: boolean;
+  transactionPerTable?: boolean;
   ownershipPolicy?: TransferOwnershipPolicy;
   batchSize: number;
   /** Per-operation timeout for this transfer. Undefined inherits each connection; 0 disables the limit. */
